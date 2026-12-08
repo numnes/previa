@@ -11,6 +11,16 @@ export class InstanceLifetimeScheduler {
   @Cron(CronExpression.EVERY_MINUTE)
   async enforceLifetimes() {
     try {
+      const stale = await this.previewInstances.clearStaleZeroDowntimeFlags();
+      if (stale > 0) {
+        this.log.warn(`Cleared ${stale} stale zero-downtime flag(s)`);
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      this.log.error(`Stale ZD cleanup failed: ${msg}`);
+    }
+
+    try {
       const result = await this.previewInstances.enforceLifetimeLimits();
       if (result.paused > 0 || result.destroyed > 0 || result.idleSlept > 0) {
         this.log.log(

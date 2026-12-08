@@ -24,6 +24,7 @@ import type { DeployJobPayload } from '../deploy/deploy.processor';
 import { formatDeployError } from '../deploy/format-deploy-error';
 import {
   abortStagingDeploy,
+  isCoreDeployProcessRunning,
   killCoreDeployProcess,
   runCoreAbortZeroDowntime,
   runCoreDeployScript,
@@ -291,6 +292,7 @@ export class PreviewInstancesService {
   /**
    * Cancela um deploy preso em `deploying` (ou staging ZD): mata o build.
    * Clássico vira `error` e libera o slot. ZD mantém a versão anterior no ar.
+   * A flag ZD é limpa antes do cleanup para não ficar presa se o abort travar.
    */
   async cancelDeploy(id: string): Promise<InstanceListItem> {
     const row = await this.repo.findOne({
@@ -305,6 +307,16 @@ export class PreviewInstancesService {
       );
     }
 
+    // Unstick UI/DB immediately; cleanup below is best-effort.
+    row.zeroDowntimeInProgress = false;
+    row.lastDeployError = zd
+      ? 'Zero-downtime deploy cancelled. The previous version is still serving.'
+      : 'Deploy cancelled. The build process was stopped.';
+    await this.repo.save(row);
+    if (!zd && row.status !== 'error') {
+      await this.setStatus(row, 'error');
+    }
+
     await this.stopInFlightDeploy(row.project.slug, row.branch);
 
     if (zd) {
@@ -314,13 +326,6 @@ export class PreviewInstancesService {
           this.log.warn(`abort staging ${row.project.slug}/${row.branch}: ${msg}`);
         },
       );
-      const fresh = await this.repo.findOne({ where: { id } });
-      if (fresh) {
-        fresh.zeroDowntimeInProgress = false;
-        fresh.lastDeployError =
-          'Zero-downtime deploy cancelled. The previous version is still serving.';
-        await this.repo.save(fresh);
-      }
     } else {
       await runCorePauseScript(this.config, row.project.slug, row.branch).catch(
         (e) => {
@@ -328,16 +333,6 @@ export class PreviewInstancesService {
           this.log.warn(`pause após cancel ${row.project.slug}/${row.branch}: ${msg}`);
         },
       );
-      const fresh = await this.repo.findOne({ where: { id } });
-      if (fresh) {
-        fresh.zeroDowntimeInProgress = false;
-        fresh.lastDeployError =
-          'Deploy cancelled. The build process was stopped.';
-        await this.repo.save(fresh);
-        if (fresh.status !== 'error') {
-          await this.setStatus(fresh, 'error');
-        }
-      }
     }
 
     await this.processWaitingQueue();
@@ -352,6 +347,7 @@ export class PreviewInstancesService {
   /**
    * Mata o build atual e enfileira o deploy de novo, reusando o slot
    * se a instância ainda está `deploying`.
+   * ZD: limpa in-progress aqui; o worker marca de novo em reserveDeployOrQueue.
    */
   async forceRestartDeploy(id: string): Promise<InstanceListItem> {
     const row = await this.repo.findOne({
@@ -380,7 +376,8 @@ export class PreviewInstancesService {
     const fresh = await this.repo.findOne({ where: { id } });
     if (!fresh) throw new NotFoundException();
     fresh.lastDeployError = null;
-    fresh.zeroDowntimeInProgress = zd;
+    // Don't leave ZD sticky if the new job never starts; reserve() sets it again.
+    fresh.zeroDowntimeInProgress = false;
     if (!zd && fresh.status !== 'deploying') {
       fresh.status = 'deploying';
     }
@@ -399,6 +396,46 @@ export class PreviewInstancesService {
       relations: ['project'],
     });
     return this.buildListItem(updated as PreviewInstance, maps);
+  }
+
+  /**
+   * Limpa `zeroDowntimeInProgress` quando não há job BullMQ nem deploy.sh ativo.
+   * Evita badge eterno após job perdido / API reiniciada no meio do ZD.
+   */
+  async clearStaleZeroDowntimeFlags(): Promise<number> {
+    const rows = await this.repo.find({
+      where: { zeroDowntimeInProgress: true, status: 'active' },
+      relations: ['project'],
+    });
+    let cleared = 0;
+    for (const row of rows) {
+      if (!row.project) continue;
+      const jobId = `deploy:${row.project.slug}:${sanitizeBranchSlug(row.branch)}`;
+      const job = await this.deployQueue.getJob(jobId);
+      let jobBusy = false;
+      if (job) {
+        const state = await job.getState();
+        jobBusy =
+          state === 'active' || state === 'waiting' || state === 'delayed';
+      }
+      const buildRunning = await isCoreDeployProcessRunning(
+        this.config,
+        row.project.slug,
+        row.branch,
+      );
+      if (jobBusy || buildRunning) continue;
+      row.zeroDowntimeInProgress = false;
+      if (!row.lastDeployError) {
+        row.lastDeployError =
+          'Zero-downtime redeploy was interrupted. The previous version is still serving.';
+      }
+      await this.repo.save(row);
+      cleared++;
+      this.log.warn(
+        `Cleared stale zeroDowntimeInProgress for ${row.project.slug}/${row.branch}`,
+      );
+    }
+    return cleared;
   }
 
   async resolveBranchSlug(projectSlug: string, branch: string): Promise<string> {

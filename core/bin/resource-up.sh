@@ -165,7 +165,8 @@ for svc in services.values():
             proto = "/" + rest
         cport = s.split(":")[-1]
         if cport in mapping:
-            new_ports.append(f"{mapping[cport]}:{cport}{proto}")
+            # Bind só em loopback: previews e recursos falam em 127.0.0.1 no host.
+            new_ports.append(f"127.0.0.1:{mapping[cport]}:{cport}{proto}")
             rewritten = True
         else:
             new_ports.append(p)
@@ -173,7 +174,7 @@ for svc in services.values():
         svc["ports"] = new_ports
 if not rewritten:
     first = next(iter(services.values()))
-    first["ports"] = [f"{host}:{cport}" for cport, host in mapping.items()]
+    first["ports"] = [f"127.0.0.1:{host}:{cport}" for cport, host in mapping.items()]
 with open(path, "w") as f:
     yaml.safe_dump(d, f, sort_keys=False)
 PY
@@ -196,7 +197,7 @@ elif [[ "$KIND" == "dockerfile" ]]; then
   docker build -t "$IMAGE_TAG" -f "$DF" "$RES_DIR"
   declare -a PORT_ARGS=()
   for cport in "${CLEAN_PORTS[@]}"; do
-    PORT_ARGS+=(-p "${PUBLISHED[$cport]}:${cport}")
+    PORT_ARGS+=(-p "127.0.0.1:${PUBLISHED[$cport]}:${cport}")
   done
   docker run -d --name "$RUNTIME_NAME" --restart unless-stopped "${PORT_ARGS[@]}" ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "$IMAGE_TAG" >/dev/null
 else
@@ -213,7 +214,7 @@ else
   docker pull "$IMAGE"
   declare -a PORT_ARGS=()
   for cport in "${CLEAN_PORTS[@]}"; do
-    PORT_ARGS+=(-p "${PUBLISHED[$cport]}:${cport}")
+    PORT_ARGS+=(-p "127.0.0.1:${PUBLISHED[$cport]}:${cport}")
   done
   docker run -d --name "$RUNTIME_NAME" --restart unless-stopped "${PORT_ARGS[@]}" ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "$IMAGE" >/dev/null
 fi

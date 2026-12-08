@@ -136,6 +136,7 @@ export function scheduleDemoDeploy(id: string, ms = 2500) {
       port: 4100 + Math.floor(Math.random() * 80),
       lastDeployError: null,
       runtimeStatus: 'online',
+      zeroDowntimeInProgress: false,
     });
     if (row) {
       const s = getDemoStore();

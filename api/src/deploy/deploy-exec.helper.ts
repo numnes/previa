@@ -95,6 +95,31 @@ async function killProcessTree(pid: number, signal: 'TERM' | 'KILL'): Promise<vo
   ).catch(() => undefined);
 }
 
+/** True se o PID de deploy.sh ainda está vivo no state dir. */
+export async function isCoreDeployProcessRunning(
+  config: ConfigService,
+  projectSlug: string,
+  branch: string,
+): Promise<boolean> {
+  const workRoot = config.get<string>('PREVIA_WORK_ROOT');
+  if (!workRoot) return false;
+  const pidPath = deployPidPath(workRoot, projectSlug, branch);
+  let pid = 0;
+  try {
+    pid = Number((await readFile(pidPath, 'utf8')).trim());
+  } catch {
+    return false;
+  }
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    await unlink(pidPath).catch(() => undefined);
+    return false;
+  }
+}
+
 /** Mata o deploy.sh em andamento (e filhos) a partir do PID gravado no state dir. */
 export async function killCoreDeployProcess(
   config: ConfigService,
@@ -254,6 +279,7 @@ export async function runCoreAbortZeroDowntime(
   await execFileAsync(script, [projectSlug, branch, stagingName], {
     env: { ...process.env, PREVIA_WORK_ROOT: workRoot },
     maxBuffer: 2 * 1024 * 1024,
+    timeout: 30_000,
   });
 }
 

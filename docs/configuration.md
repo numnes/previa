@@ -19,8 +19,8 @@ previa restart
 | `PREVIA_PUBLIC_WEB_BASE_PATH` | Optional Next `basePath` when the UI is not at `/` (e.g. `/previa`) |
 | `PREVIA_API_PORT`             | Pin API host port (skip auto-pick; fail if busy)                        |
 | `PREVIA_WEB_PORT`             | Pin dashboard publish port                                              |
-| `PREVIA_POSTGRES_PORT`        | Pin Postgres publish port                                               |
-| `PREVIA_REDIS_PORT`           | Pin Redis publish port                                                  |
+| `PREVIA_POSTGRES_PORT`        | Pin Postgres publish port (**loopback only**, `127.0.0.1`)               |
+| `PREVIA_REDIS_PORT`           | Pin Redis publish port (**loopback only**, `127.0.0.1`)                  |
 | `PREVIA_VERSION`              | Label in the dashboard sidebar (default: `git describe --tags`)         |
 | `PREVIA_DEPLOY_CONCURRENCY`   | Parallel deploy jobs in BullMQ (default `3`; slot limit still enforced) |
 

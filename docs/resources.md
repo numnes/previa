@@ -1,6 +1,6 @@
 # Provisioned resources
 
-The **Resources** page (`/resources`) runs shared Docker services on the Previa host — Redis, Postgres, or anything you can express as an image, a Dockerfile, or a compose file. Preview instances connect through `127.0.0.1` and the published host port.
+The **Resources** page (`/resources`) runs shared Docker services on the Previa host — Redis, Postgres, or anything you can express as an image, a Dockerfile, or a compose file. Host ports are published on **`127.0.0.1` only**; preview instances connect through `127.0.0.1` and that published port.
 
 ## Register
 

@@ -320,11 +320,18 @@ async function handleInstances(
     if (row.status !== 'deploying' && !row.zeroDowntimeInProgress) {
       throw new DemoHttpError(400, 'No deploy in progress');
     }
+    // Match API: clear ZD sticky flag; demo “worker” re-sets briefly then finishes.
+    const wasZd = row.status === 'active' && row.zeroDowntimeInProgress;
     const next = touchInstance(parts[1], {
       status: row.status === 'active' ? 'active' : 'deploying',
       lastDeployError: null,
-      zeroDowntimeInProgress: row.status === 'active',
+      zeroDowntimeInProgress: false,
     });
+    if (wasZd && typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        touchInstance(parts[1], { zeroDowntimeInProgress: true });
+      }, 50);
+    }
     scheduleDemoDeploy(parts[1]);
     return next;
   }

@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: deployer
       POSTGRES_DB: deployer
     ports:
-      - "${POSTGRES_PUBLISH_PORT:-5431}:5432"
+      # Só localhost: a API do host fala em 127.0.0.1; não publicar na internet.
+      - "127.0.0.1:${POSTGRES_PUBLISH_PORT:-5431}:5432"
     volumes:
       - deployer_pg:/var/lib/postgresql/data
     healthcheck:
@@ -19,9 +20,10 @@ services:
   redis:
     image: redis:7-alpine
     container_name: previa-redis
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--protected-mode", "yes"]
     ports:
-      - "${REDIS_PUBLISH_PORT:-6481}:6379"
+      # Só localhost: BullMQ / API no host; não publicar na internet.
+      - "127.0.0.1:${REDIS_PUBLISH_PORT:-6481}:6379"
     volumes:
       - deployer_redis:/data
 
