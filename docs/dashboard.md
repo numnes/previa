@@ -1,6 +1,6 @@
 # Dashboard
 
-After `previa setup`, open the web UI (port shown in `previa status`, often **3001**).
+After `previa setup`, open the web UI on the host loopback (port shown in `previa status`, often **3001** → `http://127.0.0.1:3001`). On a server, put nginx (or similar) on 80/443 in front of that port — the compose bind is `127.0.0.1` only so Docker does not expose the dashboard on the public IP.
 
 | Area                    | What you can do                                                                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
