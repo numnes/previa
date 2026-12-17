@@ -24,6 +24,8 @@ previa restart
 | `PREVIA_VERSION`              | Label in the dashboard sidebar (default: `git describe --tags`)         |
 | `PREVIA_DEPLOY_CONCURRENCY`   | Parallel deploy jobs in BullMQ (default `3`; slot limit still enforced) |
 
+Postgres/Redis/web publish only on `127.0.0.1`. Redis runs with `--protected-mode no` because the host API reaches it through Docker port publish (bridge IP, not container loopback); public exposure is prevented by the loopback bind (and host firewall), not by Redis protected-mode.
+
 Example (UI at `/`, API under `/api/` on the same host, stable local ports for nginx):
 
 ```bash

@@ -20,7 +20,11 @@ services:
   redis:
     image: redis:7-alpine
     container_name: previa-redis
-    command: ["redis-server", "--appendonly", "yes", "--protected-mode", "yes"]
+    # protected-mode no: a API (PM2 no host) conecta via 127.0.0.1:<porta>, mas o
+    # Docker entrega o tráfego com IP da bridge — o Redis não vê loopback e recusa
+    # com DENIED se protected-mode=yes. A exposição pública é bloqueada pelo bind
+    # 127.0.0.1 abaixo (e pelo UFW), não pelo protected-mode.
+    command: ["redis-server", "--appendonly", "yes", "--protected-mode", "no"]
     ports:
       # Só localhost: BullMQ / API no host; não publicar na internet.
       - "127.0.0.1:${REDIS_PUBLISH_PORT:-6481}:6379"
