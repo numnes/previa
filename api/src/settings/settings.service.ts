@@ -19,6 +19,8 @@ export const AMPLIFY_ACCESS_KEY_ID_KEY = 'amplify_access_key_id';
 export const AMPLIFY_SECRET_ACCESS_KEY_KEY = 'amplify_secret_access_key';
 export const AMPLIFY_HIDDEN_BRANCHES_KEY = 'amplify_hidden_branches';
 export const AMPLIFY_MAX_BRANCHES_KEY = 'amplify_max_branches';
+/** When true (default), scheduler posts ClickUp comments for SUCCEED Amplify branches. */
+export const AMPLIFY_CLICKUP_COMMENTS_ENABLED_KEY = 'amplify_clickup_comments_enabled';
 
 @Injectable()
 export class SettingsService implements OnModuleInit {

@@ -14,6 +14,7 @@ export function AmplifySettingsSection() {
   const [secretConfigured, setSecretConfigured] = useState(false);
   const [hiddenBranches, setHiddenBranches] = useState<string[]>([]);
   const [maxBranches, setMaxBranches] = useState(50);
+  const [clickupCommentsEnabled, setClickupCommentsEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export function AmplifySettingsSection() {
           ? s.amplifyMaxBranches
           : 50,
       );
+      setClickupCommentsEnabled(s.amplifyClickupCommentsEnabled !== false);
     } catch {
       setError('Could not load Amplify settings.');
     } finally {
@@ -94,6 +96,7 @@ export function AmplifySettingsSection() {
               amplifyRegion: region.trim() || 'us-east-1',
               amplifyHiddenBranches: hiddenBranches.join('\n'),
               amplifyMaxBranches: maxBranches,
+              amplifyClickupCommentsEnabled: clickupCommentsEnabled,
             };
             if (accessKey.trim()) body.amplifyAccessKeyId = accessKey.trim();
             if (secret.trim()) body.amplifySecretAccessKey = secret.trim();
@@ -117,6 +120,7 @@ export function AmplifySettingsSection() {
             if (typeof s.amplifyMaxBranches === 'number' && s.amplifyMaxBranches > 0) {
               setMaxBranches(s.amplifyMaxBranches);
             }
+            setClickupCommentsEnabled(s.amplifyClickupCommentsEnabled !== false);
             setMsg('Saved.');
           } catch {
             setError('Could not save Amplify settings.');
@@ -224,6 +228,25 @@ export function AmplifySettingsSection() {
           AWS default is 50 branches per app. Used for the used/available display on the Amplify
           page.
         </p>
+
+        <label className="flex items-start gap-2 text-sm text-white/70">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={clickupCommentsEnabled}
+            onChange={(e) => setClickupCommentsEnabled(e.target.checked)}
+            disabled={saving}
+          />
+          <span>
+            Post ClickUp comments for Amplify branches
+            <span className="mt-1 block text-xs text-white/55">
+              Every 20 minutes, branches whose latest job is{' '}
+              <span className="font-mono">SUCCEED</span> and whose name maps to a ClickUp task
+              (same matching as Previa) get a comment with the Amplify preview URL. Once per
+              branch.
+            </span>
+          </span>
+        </label>
 
         {msg ? <p className="text-sm text-emerald-200/90">{msg}</p> : null}
         <div className="flex flex-wrap gap-2">

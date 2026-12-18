@@ -422,6 +422,7 @@ function handleSettings(method: string, body: unknown, user: AuthUser) {
     amplifyHiddenBranches: s.settings.amplifyHiddenBranches,
     amplifyHiddenBranchesText: s.settings.amplifyHiddenBranches.join('\n'),
     amplifyMaxBranches: s.settings.amplifyMaxBranches,
+    amplifyClickupCommentsEnabled: s.settings.amplifyClickupCommentsEnabled,
     amplifyAccessKeyConfigured: s.settings.amplifyAccessKeyConfigured,
     amplifyAccessKeyLast4: s.settings.amplifyAccessKeyLast4,
     amplifySecretConfigured: s.settings.amplifySecretConfigured,
@@ -444,6 +445,7 @@ function handleSettings(method: string, body: unknown, user: AuthUser) {
       amplifySecretAccessKey?: string;
       amplifyHiddenBranches?: string;
       amplifyMaxBranches?: number;
+      amplifyClickupCommentsEnabled?: boolean;
     };
     if (b.maxActiveInstances != null) {
       s.settings.maxActiveInstances = b.maxActiveInstances;
@@ -470,6 +472,9 @@ function handleSettings(method: string, body: unknown, user: AuthUser) {
     if (b.amplifyMaxBranches != null) {
       const n = Math.floor(b.amplifyMaxBranches);
       s.settings.amplifyMaxBranches = Number.isFinite(n) && n >= 1 ? Math.min(n, 1000) : 50;
+    }
+    if (b.amplifyClickupCommentsEnabled !== undefined) {
+      s.settings.amplifyClickupCommentsEnabled = !!b.amplifyClickupCommentsEnabled;
     }
     return {
       maxActiveInstancesParsed: s.settings.maxActiveInstances,

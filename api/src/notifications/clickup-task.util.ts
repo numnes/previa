@@ -64,6 +64,10 @@ export function parseClickupTaskRef(input: string): string | null {
 export const DEFAULT_CLICKUP_COMMENT_TEMPLATE =
   'Preview is ready for branch {{branch_name}} ({{project_name}}).\n{{preview_link}}';
 
+/** Used when posting Amplify branch URLs to ClickUp (scheduler). */
+export const DEFAULT_AMPLIFY_CLICKUP_COMMENT_TEMPLATE =
+  'Amplify preview is ready for branch {{branch_name}}.\n{{preview_link}}';
+
 export type ClickupCommentVars = {
   branch_name: string;
   project_name: string;

@@ -25,6 +25,7 @@ export type SettingsPayload = {
   amplifyHiddenBranches?: string[];
   amplifyHiddenBranchesText?: string;
   amplifyMaxBranches?: number;
+  amplifyClickupCommentsEnabled?: boolean;
   amplifyAccessKeyConfigured?: boolean;
   amplifyAccessKeyLast4?: string;
   amplifySecretConfigured?: boolean;
@@ -53,6 +54,7 @@ export async function patchSettings(body: {
   amplifySecretAccessKey?: string;
   amplifyHiddenBranches?: string;
   amplifyMaxBranches?: number;
+  amplifyClickupCommentsEnabled?: boolean;
 }): Promise<SettingsPayload> {
   const token = getTokenClient();
   return await httpJson<SettingsPayload>(`${apiBaseClient()}/settings`, {

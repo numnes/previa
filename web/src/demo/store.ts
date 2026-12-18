@@ -41,6 +41,7 @@ export type DemoStore = {
     amplifySecretConfigured: boolean;
     amplifyHiddenBranches: string[];
     amplifyMaxBranches: number;
+    amplifyClickupCommentsEnabled: boolean;
   };
   amplifyBranches: AmplifyBranchRow[];
   sessionUser: AuthUser | null;
@@ -68,6 +69,7 @@ function freshStore(): DemoStore {
       amplifySecretConfigured: true,
       amplifyHiddenBranches: ['main', 'develop'],
       amplifyMaxBranches: 50,
+      amplifyClickupCommentsEnabled: true,
     },
     amplifyBranches: createDemoAmplifyBranches(),
     sessionUser: null,

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { AmplifyClickupComment } from '../entities/amplify-clickup-comment.entity';
 import { PreviewInstance } from '../entities/preview-instance.entity';
 import {
   CLICKUP_API_TOKEN_KEY,
@@ -10,6 +11,7 @@ import {
 } from '../settings/settings.service';
 import { buildPreviewUrl } from './discord-message.util';
 import {
+  DEFAULT_AMPLIFY_CLICKUP_COMMENT_TEMPLATE,
   DEFAULT_CLICKUP_COMMENT_TEMPLATE,
   extractClickupTaskId,
   extractRelatedNativeTaskIds,
@@ -40,6 +42,8 @@ export class ClickupNotificationsService {
   constructor(
     @InjectRepository(PreviewInstance)
     private readonly instances: Repository<PreviewInstance>,
+    @InjectRepository(AmplifyClickupComment)
+    private readonly amplifyComments: Repository<AmplifyClickupComment>,
     private readonly settings: SettingsService,
   ) {}
 
@@ -48,6 +52,72 @@ export class ClickupNotificationsService {
       const msg = e instanceof Error ? e.message : String(e);
       this.log.warn(`ClickUp comment failed (${instanceId}): ${msg}`);
     });
+  }
+
+  /**
+   * Comment on the ClickUp task matching an Amplify branch with its preview URL.
+   * Idempotent per branch name (see AmplifyClickupComment).
+   */
+  async notifyAmplifyBranchReady(input: {
+    branchName: string;
+    previewUrl: string;
+    taskId?: string | null;
+    lastJobId?: string | null;
+    appName?: string | null;
+  }): Promise<boolean> {
+    const branchName = input.branchName.trim();
+    const previewUrl = input.previewUrl.trim();
+    if (!branchName || !previewUrl) return false;
+
+    const token = (await this.settings.getValue(CLICKUP_API_TOKEN_KEY))?.trim();
+    if (!token) return false;
+
+    const existing = await this.amplifyComments.findOne({
+      where: { branchName },
+    });
+    if (existing) return false;
+
+    const taskId =
+      input.taskId?.trim() || extractClickupTaskId(branchName) || null;
+    if (!taskId) {
+      this.log.debug(`ClickUp Amplify skip ${branchName}: no task id in branch name`);
+      return false;
+    }
+
+    const teamId = (await this.settings.getValue(CLICKUP_TEAM_ID_KEY))?.trim();
+    const template =
+      (await this.settings.getValue(CLICKUP_COMMENT_TEMPLATE_KEY))?.trim() ||
+      DEFAULT_AMPLIFY_CLICKUP_COMMENT_TEMPLATE;
+    const commentText = renderClickupCommentTemplate(template, {
+      branch_name: branchName,
+      project_name: input.appName?.trim() || 'Amplify',
+      preview_link: previewUrl,
+      task_id: taskId,
+    }).trim();
+    if (!commentText) return false;
+
+    const snapshot = await this.fetchTask(token, taskId, teamId);
+    await this.createComment(token, snapshot.id, undefined, commentText);
+
+    const row = this.amplifyComments.create({
+      branchName,
+      previewUrl,
+      taskId: snapshot.customId || snapshot.id,
+      lastJobId: input.lastJobId?.trim() || null,
+      commentedAt: new Date(),
+    });
+    await this.amplifyComments.save(row);
+    this.log.log(
+      `ClickUp Amplify comment posted on ${taskId} for branch ${branchName}`,
+    );
+    return true;
+  }
+
+  /** Allow a future host of the same branch name to notify ClickUp again. */
+  async clearAmplifyBranchComment(branchName: string): Promise<void> {
+    const name = branchName.trim();
+    if (!name) return;
+    await this.amplifyComments.delete({ branchName: name });
   }
 
   async notifyPreviewReady(instanceId: string): Promise<void> {

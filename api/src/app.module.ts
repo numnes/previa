@@ -11,6 +11,7 @@ import { ClusterNodesModule } from './cluster-nodes/cluster-nodes.module';
 import { ClusterModule } from './cluster/cluster.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DeployModule } from './deploy/deploy.module';
+import { AmplifyClickupComment } from './entities/amplify-clickup-comment.entity';
 import { ApiKey } from './entities/api-key.entity';
 import { ClusterKey } from './entities/cluster-key.entity';
 import { ClusterNode } from './entities/cluster-node.entity';
@@ -58,6 +59,7 @@ import { UsersModule } from './users/users.module';
           HostMetricSample,
           NetworkRequestEvent,
           ProvisionedResource,
+          AmplifyClickupComment,
           Setting,
         ],
         synchronize: config.get<string>('TYPEORM_SYNC') === 'true',

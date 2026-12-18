@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsArray, IsInt, IsOptional, IsString, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsArray, IsBoolean, IsInt, IsOptional, IsString, ValidateIf } from 'class-validator';
 import {
   DEFAULT_DISCORD_MESSAGE_TEMPLATE,
   DISCORD_NOTIFY_STATUSES,
@@ -119,6 +119,20 @@ export class PatchSettingsDto {
   @Type(() => Number)
   @IsInt()
   amplifyMaxBranches?: number;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'When true, periodically post ClickUp comments with Amplify preview URLs for SUCCEED branches (same task matching as Previa). Default true.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value === true || value === 'true' || value === 1 || value === '1') return true;
+    if (value === false || value === 'false' || value === 0 || value === '0') return false;
+    return value;
+  })
+  @IsBoolean()
+  amplifyClickupCommentsEnabled?: boolean;
 }
 
 export { DISCORD_NOTIFY_STATUSES, serializeDiscordNotifyStatuses };

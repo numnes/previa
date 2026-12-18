@@ -19,6 +19,7 @@ import { PatchSettingsDto, serializeDiscordNotifyStatuses } from './dto/patch-se
 import {
   AMPLIFY_ACCESS_KEY_ID_KEY,
   AMPLIFY_APP_ID_KEY,
+  AMPLIFY_CLICKUP_COMMENTS_ENABLED_KEY,
   AMPLIFY_HIDDEN_BRANCHES_KEY,
   AMPLIFY_MAX_BRANCHES_KEY,
   AMPLIFY_REGION_KEY,
@@ -76,6 +77,11 @@ export class SettingsController {
     const amplifyMaxBranches = parseAmplifySlotLimit(
       await this.settings.getValue(AMPLIFY_MAX_BRANCHES_KEY),
     );
+    const amplifyClickupCommentsRaw = (
+      await this.settings.getValue(AMPLIFY_CLICKUP_COMMENTS_ENABLED_KEY)
+    )?.trim();
+    const amplifyClickupCommentsEnabled =
+      amplifyClickupCommentsRaw !== 'false' && amplifyClickupCommentsRaw !== '0';
 
     return {
       ...publicRaw,
@@ -93,6 +99,7 @@ export class SettingsController {
       amplifyHiddenBranches,
       amplifyHiddenBranchesText: serializeAmplifyHiddenBranches(amplifyHiddenBranches),
       amplifyMaxBranches,
+      amplifyClickupCommentsEnabled,
       ...maskAmplifyAccessKey(amplifyAccessKey),
       ...maskAmplifySecret(amplifySecret),
     };
@@ -169,6 +176,12 @@ export class SettingsController {
       await this.settings.setValue(
         AMPLIFY_MAX_BRANCHES_KEY,
         String(parseAmplifySlotLimit(String(body.amplifyMaxBranches))),
+      );
+    }
+    if (body.amplifyClickupCommentsEnabled !== undefined) {
+      await this.settings.setValue(
+        AMPLIFY_CLICKUP_COMMENTS_ENABLED_KEY,
+        body.amplifyClickupCommentsEnabled ? 'true' : 'false',
       );
     }
     return this.getAll();

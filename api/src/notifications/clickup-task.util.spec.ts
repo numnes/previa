@@ -1,4 +1,5 @@
 import {
+  DEFAULT_AMPLIFY_CLICKUP_COMMENT_TEMPLATE,
   extractClickupTaskId,
   extractRelatedNativeTaskIds,
   maskClickupToken,
@@ -69,6 +70,17 @@ describe('clickup-task.util', () => {
     );
     expect(out).toContain('proj-1');
     expect(out).toContain('https://p.example/app/proj-1/');
+  });
+
+  it('renders the Amplify default comment template', () => {
+    const out = renderClickupCommentTemplate(DEFAULT_AMPLIFY_CLICKUP_COMMENT_TEMPLATE, {
+      task_id: 'CICM-100',
+      preview_link: 'https://cicm-100.d0app.amplifyapp.com',
+      project_name: 'Amplify',
+      branch_name: 'cicm-100',
+    });
+    expect(out).toContain('cicm-100');
+    expect(out).toContain('https://cicm-100.d0app.amplifyapp.com');
   });
 
   it('masks tokens', () => {

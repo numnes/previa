@@ -21,6 +21,7 @@ import { extractClickupTaskId } from '../notifications/clickup-task.util';
 import {
   AMPLIFY_ACCESS_KEY_ID_KEY,
   AMPLIFY_APP_ID_KEY,
+  AMPLIFY_CLICKUP_COMMENTS_ENABLED_KEY,
   AMPLIFY_HIDDEN_BRANCHES_KEY,
   AMPLIFY_MAX_BRANCHES_KEY,
   AMPLIFY_REGION_KEY,
@@ -206,6 +207,72 @@ export class AmplifyService {
     };
   }
 
+  /**
+   * For each visible Amplify branch whose latest job SUCCEEDed and whose name
+   * maps to a ClickUp task, post the Amplify preview URL once (deduped).
+   */
+  async syncClickupCommentsForReadyBranches(): Promise<{
+    checked: number;
+    posted: number;
+    skipped: number;
+  }> {
+    const enabledRaw = (
+      await this.settings.getValue(AMPLIFY_CLICKUP_COMMENTS_ENABLED_KEY)
+    )?.trim();
+    // Default on when unset so existing ClickUp setups pick this up after upgrade.
+    if (enabledRaw === 'false' || enabledRaw === '0') {
+      return { checked: 0, posted: 0, skipped: 0 };
+    }
+
+    const token = (await this.settings.getValue(CLICKUP_API_TOKEN_KEY))?.trim();
+    if (!token) {
+      return { checked: 0, posted: 0, skipped: 0 };
+    }
+
+    const payload = await this.listBranches();
+    if (!payload.configured) {
+      return { checked: 0, posted: 0, skipped: 0 };
+    }
+
+    let posted = 0;
+    let skipped = 0;
+    for (const branch of payload.branches) {
+      const status = (branch.lastJobStatus ?? '').toUpperCase();
+      if (status !== 'SUCCEED') {
+        skipped++;
+        continue;
+      }
+      if (!branch.previewUrl) {
+        skipped++;
+        continue;
+      }
+      const taskId = branch.clickupTaskId || extractClickupTaskId(branch.branchName);
+      if (!taskId) {
+        skipped++;
+        continue;
+      }
+      try {
+        const didPost = await this.clickup.notifyAmplifyBranchReady({
+          branchName: branch.branchName,
+          previewUrl: branch.previewUrl,
+          taskId,
+          lastJobId: branch.lastJobId,
+          appName: payload.appName,
+        });
+        if (didPost) posted++;
+        else skipped++;
+      } catch (e) {
+        skipped++;
+        const msg = e instanceof Error ? e.message : String(e);
+        this.log.warn(
+          `Amplify ClickUp comment failed for ${branch.branchName}: ${msg}`,
+        );
+      }
+    }
+
+    return { checked: payload.branches.length, posted, skipped };
+  }
+
   async deleteBranch(branchName: string): Promise<{ ok: true; branchName: string }> {
     const name = branchName.trim();
     if (!name) {
@@ -237,6 +304,10 @@ export class AmplifyService {
     }
 
     this.log.log(`Amplify branch deleted: ${appId}/${name}`);
+    await this.clickup.clearAmplifyBranchComment(name).catch((e) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      this.log.warn(`Clear Amplify ClickUp dedup for ${name}: ${msg}`);
+    });
     return { ok: true, branchName: name };
   }
 
