@@ -15,6 +15,7 @@ import type {
 import type { NodeRef } from '@/lib/node-ref';
 import type { AmplifyBranchRow } from '@/app/amplify/::handlers/amplify';
 import type { ResourceRow } from '@/app/resources/::handlers/resources';
+import type { ScriptDetail } from '@/app/scripts/::handlers/scripts';
 
 export const DEMO_CREDENTIALS = {
   admin: { email: 'admin@demo.local', password: 'demo' },
@@ -542,6 +543,11 @@ export const DEMO_RESOURCE_STATIC_PARAMS = [
   { id: 'res-postgres' },
 ];
 
+export const DEMO_SCRIPT_STATIC_PARAMS = [
+  { id: 'script-create-order' },
+  { id: 'script-health-check' },
+];
+
 export const DEMO_AMPLIFY_APP_ID = 'd0exampleappid';
 export const DEMO_AMPLIFY_DOMAIN = `${DEMO_AMPLIFY_APP_ID}.amplifyapp.com`;
 
@@ -814,6 +820,71 @@ export function createDemoResources(): ResourceRow[] {
       createdAt: hoursAgo(12),
       updatedAt: hoursAgo(3),
       ...LOCAL_NODE,
+    },
+  ];
+}
+
+const DEMO_ORDER_SCRIPT = `/**
+ * Creates a demo order through the preview API.
+ */
+async function main() {
+  const base = process.env.API_BASE_URL ?? 'https://api.demo.local';
+  console.log('POST', \`\${base}/orders\`);
+  console.log('created order ord_demo_1');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+`;
+
+export function createDemoScripts(): ScriptDetail[] {
+  return [
+    {
+      id: 'script-create-order',
+      slug: 'create-order-flow',
+      label: 'Create order flow',
+      source: DEMO_ORDER_SCRIPT,
+      envVars: {
+        API_BASE_URL: 'https://api.demo.local',
+        API_TOKEN: 'demo-token',
+      },
+      lastRunStatus: 'success',
+      lastRunExitCode: 0,
+      lastRunStartedAt: hoursAgo(1),
+      lastRunFinishedAt: hoursAgo(1),
+      lastRunOutput:
+        '[demo] Starting create-order-flow…\nPOST https://api.demo.local/orders\ncreated order ord_demo_1\n',
+      lastRunError: null,
+      createdAt: hoursAgo(24),
+      updatedAt: hoursAgo(1),
+    },
+    {
+      id: 'script-health-check',
+      slug: 'health-check',
+      label: 'API health check',
+      source: `async function main() {
+  const url = process.env.HEALTH_URL ?? 'https://api.demo.local/health';
+  const res = await fetch(url);
+  console.log('GET', url, '→', res.status);
+  if (!res.ok) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+`,
+      envVars: { HEALTH_URL: 'https://api.demo.local/health' },
+      lastRunStatus: 'idle',
+      lastRunExitCode: null,
+      lastRunStartedAt: null,
+      lastRunFinishedAt: null,
+      lastRunOutput: null,
+      lastRunError: null,
+      createdAt: hoursAgo(8),
+      updatedAt: hoursAgo(8),
     },
   ];
 }

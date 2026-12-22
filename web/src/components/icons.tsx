@@ -272,3 +272,13 @@ export function IconScrollText({ className = 'h-4 w-4' }: { className?: string }
     </svg>
   );
 }
+
+export function IconTerminal({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 9l3 3-3 3" />
+      <path d="M12 15h5" />
+    </svg>
+  );
+}

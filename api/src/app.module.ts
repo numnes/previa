@@ -22,8 +22,10 @@ import { PreviewInstance } from './entities/preview-instance.entity';
 import { Project } from './entities/project.entity';
 import { ProvisionedResource } from './entities/provisioned-resource.entity';
 import { Setting } from './entities/setting.entity';
+import { TestScript } from './entities/test-script.entity';
 import { User } from './entities/user.entity';
 import { InstancesModule } from './instances/instances.module';
+import { ScriptsModule } from './scripts/scripts.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ResourcesModule } from './resources/resources.module';
@@ -59,6 +61,7 @@ import { UsersModule } from './users/users.module';
           HostMetricSample,
           NetworkRequestEvent,
           ProvisionedResource,
+          TestScript,
           AmplifyClickupComment,
           Setting,
         ],
@@ -88,6 +91,7 @@ import { UsersModule } from './users/users.module';
     DeployModule,
     InstancesModule,
     ResourcesModule,
+    ScriptsModule,
     DashboardModule,
     MetricsModule,
     SetupModule,

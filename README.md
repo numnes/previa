@@ -150,6 +150,7 @@ More detail: dashboard **Setup → GitHub Actions** and **Setup → Secrets**.
 | Instances & lifetime | [docs/instances.md](docs/instances.md) |
 | Cluster (multi-machine) | [docs/cluster.md](docs/cluster.md) |
 | Provisioned resources | [docs/resources.md](docs/resources.md) |
+| Test scripts | [docs/scripts.md](docs/scripts.md) |
 | Metrics (CPU/mem/network) | [docs/metrics.md](docs/metrics.md) |
 | Configure nginx   | [docs/nginx.md](docs/nginx.md) |
 | Architecture      | [docs/architecture.md](docs/architecture.md) |

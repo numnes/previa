@@ -7,6 +7,7 @@ import {
   LOCAL_NODE,
 } from './fixtures';
 import type { ResourceRow } from '@/app/resources/::handlers/resources';
+import type { ScriptDetail, ScriptListItem } from '@/app/scripts/::handlers/scripts';
 import {
   demoDashboard,
   getDemoStore,
@@ -123,6 +124,9 @@ export async function demoFetchJson<T>(
   }
   if (parts[0] === 'resources') {
     return handleResources(method, parts, body, u.searchParams, user) as Promise<T>;
+  }
+  if (parts[0] === 'scripts') {
+    return handleScripts(method, parts, body, user) as Promise<T>;
   }
   if (parts[0] === 'users') {
     return handleUsers(method, parts, body, user) as T;
@@ -798,6 +802,142 @@ async function handleResources(
     return { ok: true };
   }
   throw new DemoHttpError(404, 'Unknown resources route');
+}
+
+function scriptListItem(row: ScriptDetail): ScriptListItem {
+  return {
+    id: row.id,
+    slug: row.slug,
+    label: row.label,
+    lastRunStatus: row.lastRunStatus,
+    lastRunExitCode: row.lastRunExitCode,
+    lastRunStartedAt: row.lastRunStartedAt,
+    lastRunFinishedAt: row.lastRunFinishedAt,
+    updatedAt: row.updatedAt,
+    createdAt: row.createdAt,
+  };
+}
+
+function scheduleDemoScriptRun(id: string) {
+  if (typeof window === 'undefined') return;
+  window.setTimeout(() => {
+    const s = getDemoStore();
+    const row = s.scripts.find((item) => item.id === id);
+    if (!row || row.lastRunStatus !== 'running') return;
+    row.lastRunOutput = `${row.lastRunOutput ?? ''}running TypeScript…\n`;
+  }, 400);
+  window.setTimeout(() => {
+    const s = getDemoStore();
+    const row = s.scripts.find((item) => item.id === id);
+    if (!row || row.lastRunStatus !== 'running') return;
+    const base = row.envVars?.API_BASE_URL ?? row.envVars?.HEALTH_URL ?? 'https://api.demo.local';
+    row.lastRunOutput = `${row.lastRunOutput ?? ''}GET ${base} → 200\n[demo] finished with exit 0\n`;
+    row.lastRunStatus = 'success';
+    row.lastRunExitCode = 0;
+    row.lastRunError = null;
+    row.lastRunFinishedAt = new Date().toISOString();
+    row.updatedAt = row.lastRunFinishedAt;
+  }, 1600);
+}
+
+async function handleScripts(
+  method: string,
+  parts: string[],
+  body: unknown,
+  user: AuthUser,
+) {
+  const s = getDemoStore();
+  const redact = (row: ScriptDetail): ScriptDetail => {
+    if (user.role === 'admin') return row;
+    return { ...row, envVars: {} };
+  };
+  if (method === 'GET' && parts.length === 1) {
+    await delay(80);
+    return s.scripts.map(scriptListItem);
+  }
+  if (method === 'POST' && parts.length === 1) {
+    requireAdmin(user);
+    const b = body as {
+      slug: string;
+      label?: string;
+      source: string;
+      envVars?: Record<string, string>;
+    };
+    const slug = b.slug.trim();
+    if (s.scripts.some((item) => item.slug === slug)) {
+      throw new DemoHttpError(409, 'Slug already exists');
+    }
+    const now = new Date().toISOString();
+    const row: ScriptDetail = {
+      id: `script-${Date.now()}`,
+      slug,
+      label: b.label?.trim() || slug,
+      source: b.source,
+      envVars: b.envVars ?? {},
+      lastRunStatus: 'idle',
+      lastRunExitCode: null,
+      lastRunStartedAt: null,
+      lastRunFinishedAt: null,
+      lastRunOutput: null,
+      lastRunError: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    s.scripts.push(row);
+    return redact(row);
+  }
+  const id = parts[1];
+  const row = s.scripts.find((item) => item.id === id);
+  if (!row) throw new DemoHttpError(404, 'Script not found');
+  if (method === 'GET' && parts[2] === 'logs') {
+    return {
+      status: row.lastRunStatus,
+      output: row.lastRunOutput ?? '',
+      exitCode: row.lastRunExitCode,
+      error: row.lastRunError,
+    };
+  }
+  if (method === 'GET' && parts.length === 2) return redact({ ...row });
+  if (method === 'PATCH' && parts.length === 2) {
+    requireAdmin(user);
+    if (row.lastRunStatus === 'running') {
+      throw new DemoHttpError(400, 'Cannot edit a running script');
+    }
+    const b = body as {
+      label?: string;
+      source?: string;
+      envVars?: Record<string, string>;
+    };
+    if (b.label !== undefined) row.label = b.label.trim() || row.slug;
+    if (b.source !== undefined) row.source = b.source;
+    if (b.envVars !== undefined) row.envVars = b.envVars;
+    row.updatedAt = new Date().toISOString();
+    return redact({ ...row });
+  }
+  if (method === 'DELETE' && parts.length === 2) {
+    requireAdmin(user);
+    if (row.lastRunStatus === 'running') {
+      throw new DemoHttpError(400, 'Cannot remove a running script');
+    }
+    s.scripts = s.scripts.filter((item) => item.id !== id);
+    return { ok: true };
+  }
+  if (method === 'POST' && parts[2] === 'run') {
+    if (row.lastRunStatus === 'running') {
+      throw new DemoHttpError(409, 'Script already running');
+    }
+    const now = new Date().toISOString();
+    row.lastRunStatus = 'running';
+    row.lastRunOutput = `[demo] Starting ${row.slug}…\n`;
+    row.lastRunExitCode = null;
+    row.lastRunError = null;
+    row.lastRunStartedAt = now;
+    row.lastRunFinishedAt = null;
+    row.updatedAt = now;
+    scheduleDemoScriptRun(id);
+    return redact({ ...row });
+  }
+  throw new DemoHttpError(404, 'Unknown scripts route');
 }
 
 export function bootstrapDemoSession() {

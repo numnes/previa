@@ -9,6 +9,7 @@ import {
   createDemoInstances,
   createDemoProjects,
   createDemoResources,
+  createDemoScripts,
   createDemoUsers,
   DEMO_AMPLIFY_APP_ID,
   type DemoInstance,
@@ -22,12 +23,14 @@ import type {
 import type { UserRow } from '@/app/users/::handlers/users';
 import type { DashboardSummary } from '@/app/::handlers/dashboard';
 import type { ResourceRow } from '@/app/resources/::handlers/resources';
+import type { ScriptDetail } from '@/app/scripts/::handlers/scripts';
 
 export type DemoStore = {
   users: UserRow[];
   projects: DemoProject[];
   instances: DemoInstance[];
   resources: ResourceRow[];
+  scripts: ScriptDetail[];
   clusterKeys: ClusterKeyRow[];
   clusterNodes: ClusterNodeRow[];
   apiKeys: ApiKeyRow[];
@@ -56,6 +59,7 @@ function freshStore(): DemoStore {
     projects,
     instances,
     resources: createDemoResources(),
+    scripts: createDemoScripts(),
     clusterKeys: createDemoClusterKeys(),
     clusterNodes: createDemoClusterNodes(),
     apiKeys: createDemoApiKeys(),

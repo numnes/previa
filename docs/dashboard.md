@@ -8,6 +8,7 @@ After `previa setup`, open the web UI on the host loopback (port shown in `previ
 | **Projects**            | List projects (local + remote nodes), **Add project**, open **Settings** per project; **Node** column shows which machine hosts each project                                            |
 | **Projects → Settings** | **Public URL**, per-project **instance lifetime** limits (auto-pause / auto-remove), **Teardown all instances**, **Restart all instances**, **Delete project**                          |
 | **Instances**           | List all previews across nodes; filter by project/branch/status; **Node** column; open a row for logs, pause, activate/redeploy, or remove (remote actions when the cluster key allows) |
+| **Test scripts**        | TypeScript helpers for API flows; custom env, **Run**, live terminal output (see [scripts.md](scripts.md)) |
 | **Settings**            | Global **max active instances**, **node label** (shown in cluster UI), **cluster credentials** (generate keys) and **connected nodes** (aggregate remote Previa hosts)                   |
 | **Setup**               | Guides for GitHub Actions, secrets, and nginx                                                                                                                                           |
 | **Users → API Keys**    | Create keys used by GitHub Actions (`PREVIA_API_KEY`)                                                                                                                                 |
@@ -18,6 +19,7 @@ Instance status cards on the home dashboard link to `/instances?status=…` with
 
 - [Instances & lifetime](instances.md)
 - [Cluster (multi-machine)](cluster.md)
+- [Test scripts](scripts.md)
 - [Configure nginx](nginx.md)
 
 [← Back to README](../README.md)

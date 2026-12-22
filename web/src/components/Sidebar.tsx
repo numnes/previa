@@ -17,6 +17,7 @@ import {
   IconLogout,
   IconServer,
   IconSettings,
+  IconTerminal,
   IconUsers,
 } from "./icons";
 import { clearTokenClient } from "@/lib/client-auth";
@@ -209,6 +210,7 @@ export function Sidebar() {
         children: [
           { href: "/instances", label: "Instances", icon: <IconLayers /> },
           { href: "/resources", label: "Resources", icon: <IconDatabase /> },
+          { href: "/scripts", label: "Test scripts", icon: <IconTerminal /> },
           { href: "/amplify", label: "Amplify", icon: <IconCloud /> },
         ],
       },
