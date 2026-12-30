@@ -69,7 +69,8 @@ async function bootstrap() {
         type: 'apiKey',
         in: 'header',
         name: 'x-previa-api-key',
-        description: 'Chave usada para endpoints de deploy',
+        description:
+          'Chave de deploy (só /deploy) ou de agente (operator/admin, ver docs/agents.md)',
       },
       'deploy-api-key',
     )

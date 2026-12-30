@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import type { ApiKeyRequest } from '../api-keys/api-key-scope';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -31,7 +32,11 @@ export class AuthController {
   @ApiOkResponse({ description: 'Perfil do usuário autenticado' })
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  me(@Req() req: { user: { userId: string } }) {
+  me(@Req() req: ApiKeyRequest & { user: { userId: string } }) {
+    // An agent key reports its own role, which may be lower than its owner's.
+    if (req.apiKey) {
+      return { id: req.user.userId, email: req.user.email, role: req.user.role, apiKey: req.apiKey };
+    }
     return this.auth.me(req.user.userId);
   }
 }

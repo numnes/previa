@@ -18,6 +18,12 @@ Each active location also writes an nginx `access_log` under the previa activity
    include /home/you/previa/locations/*.location;
    ```
 
+   Resource domains use a separate folder per hostname. Include it only in the `server { }` for that hostname (see [resources.md](resources.md)):
+
+   ```nginx
+   include /home/you/previa/locations/resources/mqtt.example.com/*.location;
+   ```
+
    Or use the helper (read-only — prints the full file for you to paste):
 
    ```bash
@@ -37,6 +43,8 @@ Each active location also writes an nginx `access_log` under the previa activity
    ```
 
 Verify from the dashboard: **Setup → Nginx** (directory, `nginx -t`, process check).
+
+External domains for provisioned resources are documented in [resources.md](resources.md).
 
 ## Dashboard + API on the same host (paths)
 

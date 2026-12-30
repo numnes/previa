@@ -63,6 +63,18 @@ export class ProvisionedResource {
   @Column({ name: 'last_error', type: 'text', nullable: true })
   lastError: string | null;
 
+  /** Hostname público atribuído (ex.: mqtt.example.com). */
+  @Column({ name: 'public_host', type: 'varchar', length: 253, nullable: true })
+  publicHost: string | null;
+
+  /** Path nginx do recurso (default `/`). */
+  @Column({ name: 'public_path', type: 'varchar', length: 160, nullable: true })
+  publicPath: string | null;
+
+  /** Porta do container encaminhada pelo nginx. */
+  @Column({ name: 'public_container_port', type: 'int', nullable: true })
+  publicContainerPort: number | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

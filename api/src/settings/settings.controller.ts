@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import {
   maskAmplifyAccessKey,
@@ -41,7 +41,7 @@ export class SettingsController {
 
   @ApiBearerAuth('jwt')
   @ApiOkResponse({ description: 'Configurações da ferramenta' })
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(SessionAuthGuard, RolesGuard)
   @Roles('admin')
   @Get()
   async getAll() {
@@ -107,7 +107,7 @@ export class SettingsController {
 
   @ApiBearerAuth('jwt')
   @ApiOkResponse({ description: 'Atualiza configurações' })
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(SessionAuthGuard, RolesGuard)
   @Roles('admin')
   @Patch()
   async patch(@Body() body: PatchSettingsDto) {

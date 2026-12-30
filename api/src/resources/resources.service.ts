@@ -27,6 +27,18 @@ import {
   normalizeContainerPorts,
 } from './resource-connection.util';
 import { runResourceDown, runResourceUp } from './resource-exec.helper';
+import {
+  applyResourceLocation,
+  reloadNginx,
+  resourceLocationPath,
+} from './resource-nginx.helper';
+import {
+  isValidPublicHost,
+  isValidPublicPath,
+  normalizePublicHost,
+  normalizePublicPath,
+  publicUrlFor,
+} from './resource-public.util';
 
 const execFileAsync = promisify(execFile);
 
@@ -48,6 +60,11 @@ export type ResourceListItem = {
   runtimeStatus: string | null;
   runtimeName: string;
   lastError: string | null;
+  publicHost: string | null;
+  publicPath: string | null;
+  publicContainerPort: number | null;
+  publicUrl: string | null;
+  publicLocationFile: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -90,6 +107,15 @@ export class ResourcesService {
       runtimeStatus: runtime?.status ?? null,
       runtimeName: row.runtimeName,
       lastError: row.lastError,
+      publicHost: row.publicHost ?? null,
+      publicPath: row.publicPath ?? null,
+      publicContainerPort: row.publicContainerPort ?? null,
+      publicUrl: row.publicHost
+        ? publicUrlFor(row.publicHost, row.publicPath || '/')
+        : null,
+      publicLocationFile: row.publicHost
+        ? resourceLocationPath(this.config, row.publicHost, row.slug)
+        : null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -160,6 +186,9 @@ export class ResourcesService {
       status: 'paused',
       runtimeName: this.runtimeNameFor(slug, input.kind),
       lastError: null,
+      publicHost: null,
+      publicPath: null,
+      publicContainerPort: null,
     });
     const saved = await this.repo.save(row);
     if (input.start) {
@@ -228,6 +257,7 @@ export class ResourcesService {
       row.status = 'running';
       row.lastError = null;
       await this.repo.save(row);
+      await this.syncPublicLocation(row);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       const stderr = (e as { stderr?: string }).stderr;
@@ -262,8 +292,125 @@ export class ResourcesService {
       const msg = e instanceof Error ? e.message : String(e);
       this.log.warn(`resource remove ${row.slug}: ${msg}`);
     }
+    if (row.publicHost) {
+      const warn = (e: unknown) =>
+        this.log.warn(
+          `resource ${row.slug} remove location: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      // The container is already down: drop the file even if nginx cannot reload now.
+      await applyResourceLocation(
+        this.config,
+        { slug: row.slug, previousHost: row.publicHost, next: null },
+        () => reloadNginx().catch(warn),
+      ).catch(warn);
+    }
     await this.repo.remove(row);
     return { ok: true };
+  }
+
+  async assignPublic(
+    id: string,
+    input: { host: string; path?: string; containerPort?: number },
+  ): Promise<ResourceListItem> {
+    const row = await this.repo.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Recurso não encontrado');
+    const host = normalizePublicHost(input.host);
+    if (!isValidPublicHost(host)) {
+      throw new BadRequestException('Informe um hostname válido, sem http://');
+    }
+    const path = normalizePublicPath(input.path);
+    if (!isValidPublicPath(path)) {
+      throw new BadRequestException('Path nginx inválido');
+    }
+    const published = row.publishedPorts ?? {};
+    const ports = Object.keys(published)
+      .map((p) => Number(p))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    if (ports.length === 0) {
+      throw new BadRequestException(
+        'Inicie o recurso para publicar uma porta antes de atribuir o domínio',
+      );
+    }
+    const containerPort = input.containerPort ?? ports[0];
+    const hostPort = published[String(containerPort)];
+    if (!hostPort) {
+      throw new BadRequestException(
+        `A porta ${containerPort} não está publicada neste recurso`,
+      );
+    }
+    const clash = await this.repo.findOne({
+      where: { publicHost: host, publicPath: path },
+    });
+    if (clash && clash.id !== row.id) {
+      throw new ConflictException(
+        `Já existe um recurso em ${host}${path === '/' ? '/' : path}`,
+      );
+    }
+    const previousHost = row.publicHost;
+    row.publicHost = host;
+    row.publicPath = path;
+    row.publicContainerPort = containerPort;
+    try {
+      await applyResourceLocation(this.config, {
+        slug: row.slug,
+        previousHost,
+        next: { host, path, hostPort },
+        commit: () => this.repo.save(row),
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      this.log.warn(`resource ${row.slug} assign domain: ${msg}`);
+      throw new BadRequestException(
+        `Domínio não atribuído, nada foi alterado: ${msg}`,
+      );
+    }
+    return this.getLocalOneForApi(id);
+  }
+
+  async unassignPublic(id: string): Promise<ResourceListItem> {
+    const row = await this.repo.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Recurso não encontrado');
+    if (!row.publicHost) return this.getLocalOneForApi(id);
+    const previousHost = row.publicHost;
+    row.publicHost = null;
+    row.publicPath = null;
+    row.publicContainerPort = null;
+    try {
+      await applyResourceLocation(this.config, {
+        slug: row.slug,
+        previousHost,
+        next: null,
+        commit: () => this.repo.save(row),
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      this.log.warn(`resource ${row.slug} remove domain: ${msg}`);
+      throw new BadRequestException(
+        `Domínio não removido, o recurso continua exposto: ${msg}`,
+      );
+    }
+    return this.getLocalOneForApi(id);
+  }
+
+  private async syncPublicLocation(row: ProvisionedResource) {
+    if (!row.publicHost || !row.publicContainerPort) return;
+    const hostPort = row.publishedPorts?.[String(row.publicContainerPort)];
+    if (!hostPort) {
+      this.log.warn(
+        `resource ${row.slug}: porta pública ${row.publicContainerPort} não publicada`,
+      );
+      return;
+    }
+    try {
+      await applyResourceLocation(this.config, {
+        slug: row.slug,
+        previousHost: row.publicHost,
+        next: { host: row.publicHost, path: row.publicPath || '/', hostPort },
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      this.log.warn(`resource ${row.slug} nginx: ${msg}`);
+    }
   }
 
   async logsLocal(

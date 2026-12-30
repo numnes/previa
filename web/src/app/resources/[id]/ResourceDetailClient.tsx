@@ -2,6 +2,7 @@
 
 import { CodeBlock } from '@/components/CodeBlock';
 import { EnvEditor } from '@/components/EnvEditor';
+import { Modal } from '@/components/Modal';
 import { NodeBadge } from '@/components/NodeBadge';
 import { PageContainer } from '@/components/PageContainer';
 import { PageHeader } from '@/components/PageHeader';
@@ -16,6 +17,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import {
+  assignResourcePublic,
   formatPublishedPorts,
   getResource,
   getResourceLogs,
@@ -24,6 +26,7 @@ import {
   resourceKindLabel,
   startResource,
   stopResource,
+  unassignResourcePublic,
   type ResourceRow,
 } from '../::handlers/resources';
 
@@ -43,6 +46,13 @@ export default function ResourceDetailClient() {
   const [logs, setLogs] = useState('');
   const [logLines, setLogLines] = useState(200);
   const [logsLoading, setLogsLoading] = useState(false);
+  const [publicOpen, setPublicOpen] = useState(false);
+  const [publicHost, setPublicHost] = useState('');
+  const [publicPath, setPublicPath] = useState('/');
+  const [publicPort, setPublicPort] = useState<number | ''>('');
+  const [authAck, setAuthAck] = useState(false);
+  const [publicSaving, setPublicSaving] = useState(false);
+  const [publicError, setPublicError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -105,6 +115,46 @@ export default function ResourceDetailClient() {
 
   const canWrite = row?.canWrite !== false;
   const local = row?.isLocal !== false;
+  const publishedPorts = Object.entries(row?.publishedPorts ?? {}).map(
+    ([container, host]) => ({
+      container: Number(container),
+      host,
+    }),
+  );
+
+  function openPublicModal() {
+    if (!row) return;
+    setPublicHost(row.publicHost ?? '');
+    setPublicPath(row.publicPath || '/');
+    setPublicPort(
+      row.publicContainerPort ?? publishedPorts[0]?.container ?? '',
+    );
+    setAuthAck(false);
+    setPublicError(null);
+    setPublicOpen(true);
+  }
+
+  async function onAssignPublic() {
+    if (!row || !authAck || !publicHost.trim() || publicPort === '') return;
+    setPublicSaving(true);
+    setPublicError(null);
+    try {
+      await assignResourcePublic(id, {
+        host: publicHost.trim(),
+        path: publicPath.trim() || '/',
+        containerPort: Number(publicPort),
+        authConfirmed: authAck,
+      });
+      setPublicOpen(false);
+      await load();
+    } catch {
+      setPublicError(
+        'Could not assign the domain. Start the resource, check the hostname, and confirm nginx can reload.',
+      );
+    } finally {
+      setPublicSaving(false);
+    }
+  }
 
   return (
     <RequireAuth>
@@ -157,6 +207,30 @@ export default function ResourceDetailClient() {
                   onClick={() => void runAction('stop', () => stopResource(id))}
                 >
                   {busy === 'stop' ? 'Stopping…' : 'Stop'}
+                </button>
+              ) : null}
+              {admin && local ? (
+                <button
+                  type="button"
+                  className="btn text-sm"
+                  disabled={busy !== null}
+                  onClick={openPublicModal}
+                >
+                  {row.publicHost ? 'Change external domain' : 'Assign external domain'}
+                </button>
+              ) : null}
+              {admin && local && row.publicHost ? (
+                <button
+                  type="button"
+                  className="btn text-sm"
+                  disabled={busy !== null}
+                  onClick={() =>
+                    void runAction('unassign domain from', () =>
+                      unassignResourcePublic(id),
+                    )
+                  }
+                >
+                  Remove domain
                 </button>
               ) : null}
               {admin && local ? (
@@ -220,6 +294,23 @@ export default function ResourceDetailClient() {
                         {row.runtimeOnline
                           ? row.runtimeStatus ?? 'running'
                           : 'offline'}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-white/55">External domain</dt>
+                      <dd className="text-right font-mono text-xs">
+                        {row.publicUrl ? (
+                          <a
+                            className="text-sky-200 hover:underline"
+                            href={row.publicUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {row.publicUrl}
+                          </a>
+                        ) : (
+                          '—'
+                        )}
                       </dd>
                     </div>
                   </dl>
@@ -299,6 +390,122 @@ export default function ResourceDetailClient() {
                 </pre>
               </div>
             ) : null}
+
+            <Modal
+              open={publicOpen}
+              title="Assign external domain"
+              onClose={() => {
+                if (!publicSaving) setPublicOpen(false);
+              }}
+            >
+              <div className="rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100/95">
+                Check that this resource is protected with authentication before
+                pointing a public domain at it. An nginx path will expose the
+                published port outside this machine.
+              </div>
+              <p className="mt-3 text-xs text-[#8b919a]">
+                Previa writes{' '}
+                <span className="font-mono">
+                  locations/resources/{publicHost.trim().toLowerCase() || '{host}'}/{row.slug}.location
+                </span>
+                . Include that folder only in the nginx{' '}
+                <span className="font-mono">server {'{}'}</span> for this
+                hostname. MQTT and other TCP services need an HTTP/WebSocket
+                port (for example Mosquitto on 9001); raw TCP is not proxied by
+                this location.
+              </p>
+              {publishedPorts.length === 0 ? (
+                <p className="mt-3 text-sm text-rose-200">
+                  Start the resource first so a host port is published.
+                </p>
+              ) : null}
+              {publicError ? (
+                <div className="alert-error mt-3">{publicError}</div>
+              ) : null}
+              <form
+                className="mt-4 space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void onAssignPublic();
+                }}
+              >
+                <label className="block text-sm text-[#b8bcc4]">
+                  Domain
+                  <input
+                    className="mt-1 w-full rounded-md border border-white/10 bg-black/20 px-3 py-2 font-mono text-sm text-[#e8eaed]"
+                    value={publicHost}
+                    onChange={(e) => setPublicHost(e.target.value)}
+                    placeholder="mqtt.example.com"
+                    disabled={publicSaving}
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block text-sm text-[#b8bcc4]">
+                  Nginx path
+                  <input
+                    className="mt-1 w-full rounded-md border border-white/10 bg-black/20 px-3 py-2 font-mono text-sm text-[#e8eaed]"
+                    value={publicPath}
+                    onChange={(e) => setPublicPath(e.target.value)}
+                    placeholder="/"
+                    disabled={publicSaving}
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block text-sm text-[#b8bcc4]">
+                  Container port
+                  <select
+                    className="mt-1 w-full rounded-md border border-white/10 bg-black/20 px-3 py-2 font-mono text-sm text-[#e8eaed]"
+                    value={publicPort}
+                    onChange={(e) =>
+                      setPublicPort(e.target.value ? Number(e.target.value) : '')
+                    }
+                    disabled={publicSaving || publishedPorts.length === 0}
+                  >
+                    {publishedPorts.map((p) => (
+                      <option key={p.container} value={p.container}>
+                        {p.container} → {p.host}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-start gap-2 text-sm text-[#c8ccd4]">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={authAck}
+                    onChange={(e) => setAuthAck(e.target.checked)}
+                    disabled={publicSaving}
+                  />
+                  <span>
+                    I checked that this resource requires authentication before
+                    exposing it on an external domain.
+                  </span>
+                </label>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={publicSaving}
+                    onClick={() => setPublicOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-success"
+                    disabled={
+                      publicSaving ||
+                      !authAck ||
+                      !publicHost.trim() ||
+                      publicPort === '' ||
+                      publishedPorts.length === 0
+                    }
+                  >
+                    {publicSaving ? 'Assigning…' : 'Assign domain'}
+                  </button>
+                </div>
+              </form>
+            </Modal>
           </>
         )}
       </PageContainer>

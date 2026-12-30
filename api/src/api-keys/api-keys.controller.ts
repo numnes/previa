@@ -1,52 +1,55 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import {
-  ApiBearerAuth,
-  ApiBody,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 import { ApiKeysService } from './api-keys.service';
+import { CreateApiKeyDto } from './dto/create-api-key.dto';
 
 @ApiTags('api-keys')
+@ApiBearerAuth('jwt')
 @Controller('api-keys')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(SessionAuthGuard, RolesGuard)
 @Roles('admin')
 export class ApiKeysController {
   constructor(private readonly apiKeys: ApiKeysService) {}
 
-  @ApiBearerAuth('jwt')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: { label: { type: 'string', nullable: true } },
-    },
-  })
   @ApiOkResponse({
     description: 'Retorna a chave em texto plano (uma única vez)',
   })
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
   @Post()
   async create(
     @Req() req: { user: { userId: string } },
-    @Body() body: { label?: string },
+    @Body() body: CreateApiKeyDto,
   ) {
-    const { plainKey } = await this.apiKeys.create(req.user.userId, body?.label);
+    const { plainKey, row } = await this.apiKeys.create(req.user.userId, body);
     return {
       apiKey: plainKey,
+      scope: row.scope,
+      expiresAt: row.expiresAt,
       message: 'Guarde esta chave; ela não será exibida novamente.',
     };
   }
 
-  @ApiBearerAuth('jwt')
-  @ApiOkResponse({ description: 'Lista as chaves do usuário' })
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @ApiOkResponse({ description: 'Lista as chaves deste nó (sem o valor)' })
   @Get()
-  list(@Req() req: { user: { userId: string } }) {
-    return this.apiKeys.listForUser(req.user.userId);
+  list() {
+    return this.apiKeys.list();
+  }
+
+  @ApiOkResponse({ description: 'Revoga a chave imediatamente' })
+  @Delete(':id')
+  revoke(@Param('id', ParseUUIDPipe) id: string) {
+    return this.apiKeys.revoke(id);
   }
 }

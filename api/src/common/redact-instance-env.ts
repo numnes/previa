@@ -24,3 +24,11 @@ export function redactInstanceEnvList<T extends Record<string, unknown>>(
   if (role === 'admin') return items;
   return items.map((item) => redactInstanceEnvFields(item, role));
 }
+
+/** Project env vars are inherited by every instance, so they are admin-only too. */
+export function redactProjectEnv<T extends { envVars?: unknown }>(
+  item: T,
+  role: UserRole | undefined,
+): T {
+  return role === 'admin' ? item : { ...item, envVars: {} };
+}

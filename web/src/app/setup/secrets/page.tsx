@@ -15,7 +15,7 @@ const SECRETS = [
     name: 'PREVIA_API_KEY',
     where: 'Repository secrets (GitHub)',
     description:
-      'API key from Users → API Keys. Sent in the X-Previa-Api-Key header.',
+      'Deploy key from Settings → API keys. Sent in the X-Previa-Api-Key header.',
     example: '(shown once when the key is created)',
   },
 ];

@@ -1,5 +1,6 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import type { ApiKeyRequest } from '../api-keys/api-key-scope';
 import { DeployApiKeyGuard } from './guards/deploy-api-key.guard';
 import { DeployBodyDto } from './dto/deploy-body.dto';
 import { DeployService } from './deploy.service';
@@ -14,7 +15,12 @@ export class DeployController {
   @ApiOkResponse({ description: 'Enfileira um deploy' })
   @UseGuards(DeployApiKeyGuard)
   @Post('deploy')
-  async createDeploy(@Body() data: DeployBodyDto) {
+  async createDeploy(@Body() data: DeployBodyDto, @Req() req: ApiKeyRequest) {
+    if (data.image && req.apiKey?.scope === 'operator') {
+      throw new ForbiddenException(
+        'Chave operator não pode escolher a imagem do deploy',
+      );
+    }
     return this.deployService.enqueueDeploy(data);
   }
 
@@ -23,7 +29,10 @@ export class DeployController {
   @ApiOkResponse({ description: 'Enfileira a destruição do deploy' })
   @UseGuards(DeployApiKeyGuard)
   @Post('deploy/destroy')
-  async destroy(@Body() body: DeployBodyDto) {
+  async destroy(@Body() body: DeployBodyDto, @Req() req: ApiKeyRequest) {
+    if (req.apiKey?.scope === 'operator') {
+      throw new ForbiddenException('Chave operator não pode remover instâncias');
+    }
     return this.deployService.enqueueDestroy(body.project, body.branch);
   }
 }

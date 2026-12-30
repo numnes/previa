@@ -17,6 +17,7 @@ DOMAIN="$1"
 
 LOC_REL="${PREVIA_LOCATIONS_DIR}"
 mkdir -p "$LOC_REL"
+mkdir -p "${LOC_REL}/resources"
 
 SNIPPET_PATH="${LOC_REL}/nginx-server-snippet.conf"
 cat >"$SNIPPET_PATH" <<EOF

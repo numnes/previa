@@ -10,8 +10,8 @@ After `previa setup`, open the web UI on the host loopback (port shown in `previ
 | **Instances**           | List all previews across nodes; filter by project/branch/status; **Node** column; open a row for logs, pause, activate/redeploy, or remove (remote actions when the cluster key allows) |
 | **Test scripts**        | TypeScript helpers for API flows; custom env, **Run**, live terminal output (see [scripts.md](scripts.md)) |
 | **Settings**            | Global **max active instances**, **node label** (shown in cluster UI), **cluster credentials** (generate keys) and **connected nodes** (aggregate remote Previa hosts)                   |
-| **Setup**               | Guides for GitHub Actions, secrets, and nginx                                                                                                                                           |
-| **Users → API Keys**    | Create keys used by GitHub Actions (`PREVIA_API_KEY`)                                                                                                                                 |
+| **Setup**               | Guides for GitHub Actions, secrets, nginx, and agents                                                                                                                                           |
+| **Settings → API keys** | Create, list and revoke keys: `deploy` for GitHub Actions (`PREVIA_API_KEY`), `operator` and `admin` for agents (see [agents.md](agents.md)) |
 
 Instance status cards on the home dashboard link to `/instances?status=…` with the filter applied.
 

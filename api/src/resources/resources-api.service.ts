@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClusterAggregatorService } from '../cluster/cluster-aggregator.service';
 import { parseRemoteId } from '../cluster/cluster.types';
+import type { AssignResourcePublicDto } from './dto/assign-resource-public.dto';
 import type { CreateResourceDto } from './dto/create-resource.dto';
 import type { UpdateResourceDto } from './dto/update-resource.dto';
 import { ResourcesService, type ResourceListItem } from './resources.service';
@@ -46,6 +47,28 @@ export class ResourcesApiService {
       );
     }
     const row = await this.resources.update(id, dto);
+    return this.cluster.tagLocal(row);
+  }
+
+  async assignPublic(id: string, dto: AssignResourcePublicDto) {
+    const remote = parseRemoteId(id);
+    if (remote) {
+      throw new NotFoundException(
+        'Domínio externo de recursos remotos ainda não é suportado; edite no nó de origem',
+      );
+    }
+    const row = await this.resources.assignPublic(id, dto);
+    return this.cluster.tagLocal(row);
+  }
+
+  async unassignPublic(id: string) {
+    const remote = parseRemoteId(id);
+    if (remote) {
+      throw new NotFoundException(
+        'Domínio externo de recursos remotos ainda não é suportado; edite no nó de origem',
+      );
+    }
+    const row = await this.resources.unassignPublic(id);
     return this.cluster.tagLocal(row);
   }
 

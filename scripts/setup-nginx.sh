@@ -153,6 +153,7 @@ done
 
 LOCATIONS_DIR="$(resolve_locations_dir)"
 mkdir -p "$LOCATIONS_DIR"
+mkdir -p "${LOCATIONS_DIR}/resources"
 LINE="$(include_line "$LOCATIONS_DIR")"
 
 log "Locations directory: ${LOCATIONS_DIR}"

@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 import { JwtOrSetupKeyGuard } from '../auth/guards/jwt-or-setup-key.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -34,7 +34,7 @@ export class UsersController {
   }
 
   @ApiBearerAuth('jwt')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(SessionAuthGuard, RolesGuard)
   @Roles('admin')
   @Post()
   create(@Body() dto: CreateUserDto) {
@@ -42,7 +42,7 @@ export class UsersController {
   }
 
   @ApiBearerAuth('jwt')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(SessionAuthGuard, RolesGuard)
   @Roles('admin')
   @Patch(':id')
   update(
@@ -54,7 +54,7 @@ export class UsersController {
   }
 
   @ApiBearerAuth('jwt')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(SessionAuthGuard, RolesGuard)
   @Roles('admin')
   @Delete(':id')
   remove(

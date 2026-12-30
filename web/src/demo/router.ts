@@ -673,13 +673,29 @@ function handleApiKeys(
   const s = getDemoStore();
   if (method === 'GET' && parts.length === 1) return s.apiKeys;
   if (method === 'POST' && parts.length === 1) {
-    const b = body as { label?: string };
-    s.apiKeys.push({
+    const b = body as {
+      label?: string;
+      scope?: 'deploy' | 'operator' | 'admin';
+      expiresInDays?: number;
+    };
+    const apiKey = `dk_demo_${Math.random().toString(36).slice(2)}`;
+    s.apiKeys.unshift({
       id: `ak-${Date.now()}`,
       label: b.label || 'new key',
+      scope: b.scope ?? 'deploy',
+      hint: apiKey.slice(-4),
+      createdBy: user.email,
       createdAt: new Date().toISOString(),
+      expiresAt: b.expiresInDays
+        ? new Date(Date.now() + b.expiresInDays * 86_400_000).toISOString()
+        : null,
+      lastUsedAt: null,
     });
-    return { apiKey: `dk_demo_${Math.random().toString(36).slice(2)}` };
+    return { apiKey };
+  }
+  if (method === 'DELETE' && parts.length === 2) {
+    s.apiKeys = s.apiKeys.filter((k) => k.id !== parts[1]);
+    return { ok: true };
   }
   throw new DemoHttpError(404, 'Unknown api-keys route');
 }
@@ -744,6 +760,11 @@ async function handleResources(
       runtimeStatus: running ? 'Up' : null,
       runtimeName: `prv-res-${slug}`,
       lastError: null,
+      publicHost: null,
+      publicPath: null,
+      publicContainerPort: null,
+      publicUrl: null,
+      publicLocationFile: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       ...LOCAL_NODE,
@@ -769,6 +790,35 @@ async function handleResources(
     const b = body as { envVars?: Record<string, string>; label?: string };
     if (b.label) row.label = b.label;
     if (b.envVars) row.envVars = b.envVars;
+    row.updatedAt = new Date().toISOString();
+    return redact(row);
+  }
+  if (method === 'POST' && parts[2] === 'public' && parts[3] === 'remove') {
+    requireAdmin(user);
+    row.publicHost = null;
+    row.publicPath = null;
+    row.publicContainerPort = null;
+    row.publicUrl = null;
+    row.publicLocationFile = null;
+    row.updatedAt = new Date().toISOString();
+    return redact(row);
+  }
+  if (method === 'POST' && parts[2] === 'public' && parts.length === 3) {
+    requireAdmin(user);
+    const published = Object.keys(row.publishedPorts ?? {});
+    if (published.length === 0) {
+      throw new DemoHttpError(400, 'Start the resource first');
+    }
+    const b = body as { host?: string; path?: string; containerPort?: number };
+    const host = (b.host ?? '').trim().toLowerCase();
+    if (!host) throw new DemoHttpError(400, 'Host required');
+    const path = (b.path ?? '/').trim() || '/';
+    const containerPort = b.containerPort ?? Number(published[0]);
+    row.publicHost = host;
+    row.publicPath = path.startsWith('/') ? path : `/${path}`;
+    row.publicContainerPort = containerPort;
+    row.publicUrl = `https://${host}${row.publicPath === '/' ? '/' : row.publicPath}`;
+    row.publicLocationFile = `~/previa/locations/resources/${row.publicHost}/${row.slug}.location`;
     row.updatedAt = new Date().toISOString();
     return redact(row);
   }

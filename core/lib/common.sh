@@ -44,6 +44,7 @@ fi
 
 mkdir -p "$PREVIA_STATE_DIR"
 mkdir -p "$PREVIA_LOCATIONS_DIR"
+mkdir -p "$PREVIA_LOCATIONS_DIR/resources"
 mkdir -p "$PREVIA_ACTIVITY_DIR"
 
 sanitize_branch_slug() {

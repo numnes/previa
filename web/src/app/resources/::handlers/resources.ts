@@ -23,6 +23,11 @@ export type ResourceRow = {
   runtimeStatus: string | null;
   runtimeName: string;
   lastError: string | null;
+  publicHost?: string | null;
+  publicPath?: string | null;
+  publicContainerPort?: number | null;
+  publicUrl?: string | null;
+  publicLocationFile?: string | null;
   createdAt: string;
   updatedAt: string;
 } & Partial<NodeRef>;
@@ -102,6 +107,29 @@ export async function stopResource(id: string): Promise<ResourceRow> {
 
 export async function removeResource(id: string): Promise<{ ok: true }> {
   return httpJson<{ ok: true }>(`${apiBaseClient()}/resources/${id}/remove`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+}
+
+export async function assignResourcePublic(
+  id: string,
+  body: {
+    host: string;
+    path?: string;
+    containerPort?: number;
+    authConfirmed: boolean;
+  },
+): Promise<ResourceRow> {
+  return httpJson<ResourceRow>(`${apiBaseClient()}/resources/${id}/public`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function unassignResourcePublic(id: string): Promise<ResourceRow> {
+  return httpJson<ResourceRow>(`${apiBaseClient()}/resources/${id}/public/remove`, {
     method: 'POST',
     headers: authHeaders(),
   });

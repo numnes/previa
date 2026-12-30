@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SetupService } from './setup.service';
@@ -14,6 +14,15 @@ export class SetupController {
   @Get('nginx-check')
   checkNginx() {
     return this.setup.checkNginx();
+  }
+
+  @ApiBearerAuth('jwt')
+  @ApiOkResponse({ description: 'Instruções para agentes (docs/agents.md)' })
+  @UseGuards(JwtAuthGuard)
+  @Header('Content-Type', 'text/markdown; charset=utf-8')
+  @Get('agent-guide')
+  agentGuide() {
+    return this.setup.getAgentGuide();
   }
 
   @ApiBearerAuth('jwt')

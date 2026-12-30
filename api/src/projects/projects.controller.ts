@@ -7,8 +7,11 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { UserRole } from '../auth/user-role';
+import { redactProjectEnv } from '../common/redact-instance-env';
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -40,16 +43,20 @@ export class ProjectsController {
   @ApiOkResponse({ description: 'Lista de projetos (local + nós cluster)' })
   @UseGuards(JwtAuthGuard)
   @Get()
-  list() {
-    return this.cluster.aggregateProjects();
+  async list(@Req() req: { user: { role: UserRole } }) {
+    const rows = await this.cluster.aggregateProjects();
+    return rows.map((row) => redactProjectEnv(row, req.user?.role));
   }
 
   @ApiBearerAuth('jwt')
   @ApiOkResponse({ description: 'Projeto por id' })
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  getOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.projects.findOne(id);
+  async getOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: { user: { role: UserRole } },
+  ) {
+    return redactProjectEnv(await this.projects.findOne(id), req.user?.role);
   }
 
   @ApiBearerAuth('jwt')

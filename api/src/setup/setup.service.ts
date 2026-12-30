@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { execFile } from 'child_process';
 import { access, readFile, readdir } from 'fs/promises';
@@ -54,6 +54,14 @@ export class SetupService {
     if (existsSync(next)) return next;
     if (existsSync(legacy)) return legacy;
     return next;
+  }
+
+  async getAgentGuide(): Promise<string> {
+    try {
+      return await readFile(join(this.repoRoot(), 'docs', 'agents.md'), 'utf8');
+    } catch {
+      throw new NotFoundException('docs/agents.md não encontrado neste nó');
+    }
   }
 
   async checkNginx(): Promise<NginxCheckResult> {

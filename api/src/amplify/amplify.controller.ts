@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -16,10 +16,21 @@ export class AmplifyController {
   @ApiOkResponse({
     description: 'Lista branches ativas do app Amplify (exceto as ocultas) com status ClickUp',
   })
+  @ApiQuery({ name: 'branch', required: false, description: 'Branch ou ID da tarefa' })
   @UseGuards(JwtAuthGuard)
   @Get('branches')
-  listBranches() {
-    return this.amplify.listBranches();
+  async listBranches(@Query('branch') branch?: string) {
+    const payload = await this.amplify.listBranches();
+    const wanted = branch?.trim().toLowerCase();
+    if (!wanted) return payload;
+    return {
+      ...payload,
+      branches: payload.branches.filter(
+        (b) =>
+          b.branchName.toLowerCase() === wanted ||
+          b.clickupTaskId?.toLowerCase() === wanted,
+      ),
+    };
   }
 
   @ApiBearerAuth('jwt')

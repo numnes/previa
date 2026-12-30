@@ -243,6 +243,7 @@ export function Sidebar() {
         },
         { href: "/setup/secrets", label: "Secrets", icon: <IconLock /> },
         { href: "/setup/nginx", label: "Nginx", icon: <IconServer /> },
+        { href: "/setup/agents", label: "Agents", icon: <IconTerminal /> },
       ],
     });
 

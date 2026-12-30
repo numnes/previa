@@ -25,6 +25,9 @@ export default function SetupNginxPage() {
               <p className="mt-2">
                 Default: <code className="text-xs">~/previa/locations</code> (set{' '}
                 <code className="text-xs">PREVIA_LOCATIONS_DIR</code> on the API host).
+                Instance files are <code className="text-xs">*.location</code> in that
+                directory. Resource domains are written to{' '}
+                <code className="text-xs">locations/resources/{'{host}'}/*.location</code>.
               </p>
             </section>
 
@@ -78,7 +81,18 @@ previa setup nginx --help`}
             </section>
 
             <section>
-              <h2 className="font-medium text-[#e8eaed]">4. Verify configuration</h2>
+              <h2 className="font-medium text-[#e8eaed]">4. Resource domains</h2>
+              <p className="mt-2">
+                After <strong className="text-[#e8eaed]">Assign external domain</strong> on a
+                resource, include{' '}
+                <code className="text-xs">locations/resources/{'{host}'}/*.location</code> in the nginx
+                server for that hostname only. Confirm the resource requires authentication
+                before exposing it.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="font-medium text-[#e8eaed]">5. Verify configuration</h2>
               <p className="mt-2">
                 The API runs checks on the host (directory, <code className="text-xs">nginx -t</code>,
                 nginx process).

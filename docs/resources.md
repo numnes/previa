@@ -39,6 +39,30 @@ The prefix is the resource slug in `SCREAMING_SNAKE_CASE`. Runtime env vars are 
 
 Apply env changes with **Save env** and then **Stop** / **Start**.
 
+## External domain
+
+Admins can **Assign external domain** on a running resource. A warning asks you to confirm the service is protected with authentication before it is reachable from outside. The API enforces the same confirmation: `POST /resources/:id/public` requires `"authConfirmed": true`.
+
+Previa writes `locations/resources/{host}/{slug}.location` (under `PREVIA_LOCATIONS_DIR`, default `~/previa/locations`) and reloads nginx. The file proxies the chosen container port on `127.0.0.1`, including WebSocket upgrade headers (MQTT over WebSocket, for example Mosquitto on `9001`). Native TCP (MQTT `1883`, Redis, Postgres) is not exposed by this HTTP location.
+
+Point DNS for the hostname at this machine and add an nginx `server { }` whose `server_name` is that host:
+
+```nginx
+server {
+    server_name mqtt.example.com;
+    include /home/you/previa/locations/resources/mqtt.example.com/*.location;
+    listen 80;
+}
+```
+
+Each hostname has its own folder, so a server only exposes the resources assigned to it, and several resources can share a hostname on different paths. If the hostname is shared with other sites, such as the dashboard, use a path such as `/resources/mqtt`, because `/` collides with the existing `location /`.
+
+The path prefix is removed before the request reaches the resource: with `/mqtt`, `/mqtt` arrives as `/` and `/mqtt/x` as `/x`.
+
+After the first assign, `previa setup nginx` is unchanged for preview instances; resource domains need their own include.
+
+**Remove domain** deletes the location file and reloads nginx. Removing the resource does the same. If `nginx -t` or the reload fails, Previa restores the previous files, keeps the saved domain as it was, and shows the error.
+
 ## Cluster
 
 The hub lists resources from connected nodes. Start/stop/remove on a remote node require a write-scoped cluster key. Creating and editing env is local to the node that owns the resource.

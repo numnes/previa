@@ -16,6 +16,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import type { UserRole } from '../auth/user-role';
+import { AssignResourcePublicDto } from './dto/assign-resource-public.dto';
 import { CreateResourceDto } from './dto/create-resource.dto';
 import { UpdateResourceDto } from './dto/update-resource.dto';
 import { ResourcesApiService } from './resources-api.service';
@@ -32,6 +33,10 @@ function redactResource<T extends Record<string, unknown>>(
   const next = { ...item };
   for (const key of RESOURCE_ENV_KEYS) {
     if (key in next) (next as Record<string, unknown>)[key] = {};
+  }
+  // Pasted definitions often carry passwords inline.
+  for (const key of ['composeYaml', 'dockerfile']) {
+    if (key in next) (next as Record<string, unknown>)[key] = null;
   }
   if ('connectionDotenv' in next) {
     (next as Record<string, unknown>).connectionDotenv = '';
@@ -84,17 +89,47 @@ export class ResourcesController {
   }
 
   @ApiBearerAuth('jwt')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  @Post(':id/public')
+  assignPublic(
+    @Param('id') id: string,
+    @Body() dto: AssignResourcePublicDto,
+    @Req() req: { user: AuthedUser },
+  ) {
+    return this.resources.assignPublic(id, dto).then((row) =>
+      redactResource(row as Record<string, unknown>, req.user?.role),
+    );
+  }
+
+  @ApiBearerAuth('jwt')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  @Post(':id/public/remove')
+  unassignPublic(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return this.resources.unassignPublic(id).then((row) =>
+      redactResource(row as Record<string, unknown>, req.user?.role),
+    );
+  }
+
+  @ApiBearerAuth('jwt')
   @UseGuards(JwtAuthGuard)
   @Post(':id/start')
-  start(@Param('id') id: string) {
-    return this.resources.start(id);
+  async start(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return redactResource(
+      (await this.resources.start(id)) as Record<string, unknown>,
+      req.user?.role,
+    );
   }
 
   @ApiBearerAuth('jwt')
   @UseGuards(JwtAuthGuard)
   @Post(':id/stop')
-  stop(@Param('id') id: string) {
-    return this.resources.stop(id);
+  async stop(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return redactResource(
+      (await this.resources.stop(id)) as Record<string, unknown>,
+      req.user?.role,
+    );
   }
 
   @ApiBearerAuth('jwt')

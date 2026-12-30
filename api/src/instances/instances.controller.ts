@@ -20,6 +20,8 @@ import {
   redactInstanceEnvFields,
   redactInstanceEnvList,
 } from '../common/redact-instance-env';
+import { ListInstancesDto } from './dto/list-instances.dto';
+import { filterInstances } from './filter-instances.util';
 import { UpdateInstanceDto } from './dto/update-instance.dto';
 import { InstancesService } from './instances.service';
 
@@ -34,8 +36,8 @@ export class InstancesController {
   @ApiOkResponse({ description: 'Lista de instâncias (local + nós cluster)' })
   @UseGuards(JwtAuthGuard)
   @Get()
-  async list(@Req() req: { user: AuthedUser }) {
-    const rows = await this.instances.listForApi();
+  async list(@Req() req: { user: AuthedUser }, @Query() query: ListInstancesDto) {
+    const rows = filterInstances(await this.instances.listForApi(), query);
     return redactInstanceEnvList(
       rows as Record<string, unknown>[],
       req.user?.role,
@@ -68,16 +70,22 @@ export class InstancesController {
   @ApiOkResponse({ description: 'Pausa instância (derruba PM2/nginx, mantém registro)' })
   @UseGuards(JwtAuthGuard)
   @Post(':id/pause')
-  pause(@Param('id') id: string) {
-    return this.instances.pause(id);
+  async pause(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return redactInstanceEnvFields(
+      (await this.instances.pause(id)) as Record<string, unknown>,
+      req.user?.role,
+    );
   }
 
   @ApiBearerAuth('jwt')
   @ApiOkResponse({ description: 'Ativa, despausa ou redeploy da instância' })
   @UseGuards(JwtAuthGuard)
   @Post(':id/activate')
-  activate(@Param('id') id: string) {
-    return this.instances.activate(id);
+  async activate(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return redactInstanceEnvFields(
+      (await this.instances.activate(id)) as Record<string, unknown>,
+      req.user?.role,
+    );
   }
 
   @ApiOkResponse({
@@ -85,8 +93,11 @@ export class InstancesController {
   })
   @UseGuards(JwtAuthGuard)
   @Post(':id/awake')
-  awake(@Param('id') id: string) {
-    return this.instances.awake(id);
+  async awake(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return redactInstanceEnvFields(
+      (await this.instances.awake(id)) as Record<string, unknown>,
+      req.user?.role,
+    );
   }
 
   @ApiBearerAuth('jwt')
@@ -95,8 +106,11 @@ export class InstancesController {
   })
   @UseGuards(JwtAuthGuard)
   @Post(':id/cancel-deploy')
-  cancelDeploy(@Param('id') id: string) {
-    return this.instances.cancelDeploy(id);
+  async cancelDeploy(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return redactInstanceEnvFields(
+      (await this.instances.cancelDeploy(id)) as Record<string, unknown>,
+      req.user?.role,
+    );
   }
 
   @ApiBearerAuth('jwt')
@@ -105,8 +119,11 @@ export class InstancesController {
   })
   @UseGuards(JwtAuthGuard)
   @Post(':id/force-redeploy')
-  forceRedeploy(@Param('id') id: string) {
-    return this.instances.forceRestartDeploy(id);
+  async forceRedeploy(@Param('id') id: string, @Req() req: { user: AuthedUser }) {
+    return redactInstanceEnvFields(
+      (await this.instances.forceRestartDeploy(id)) as Record<string, unknown>,
+      req.user?.role,
+    );
   }
 
   @ApiBearerAuth('jwt')
